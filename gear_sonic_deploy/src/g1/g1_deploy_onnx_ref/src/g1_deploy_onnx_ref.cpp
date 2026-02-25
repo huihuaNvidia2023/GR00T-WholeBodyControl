@@ -602,15 +602,17 @@ class G1Deploy {
     }
 
     /**
-     * @brief Torso-anchor variant of GatherMotionAnchorOrientationMutiFrame.
+     * @brief Direct torso-anchor orientation (no heading compensation).
      *
-     * Identical algorithm but uses the **torso IMU** (`body_torso_quat`) as the
-     * robot's current anchor orientation and reads the **torso_link body**
-     * (index @p anchor_body_idx, default 7) from the motion CSV instead of
-     * body index 0 (pelvis).
+     * Computes `quat_mul(conjugate(torso_imu), raw_ref_torso_quat)` and
+     * returns the first two columns of the resulting rotation matrix (6D).
      *
-     * This is needed for the Agile whole-body tracking policy which trains
-     * with `anchor_body_name = "torso_link"`.
+     * This matches the Agile sim2mujoco `_compute_motion_anchor_ori_b`
+     * which uses a direct relative rotation without heading compensation.
+     * The Agile tracking policy was trained with this convention.
+     *
+     * @param anchor_body_idx  Index of the anchor body in the CSV body array
+     *                         (default 7 = torso_link in the Agile tracked body set).
      */
     bool GatherMotionTorsoAnchorOrientationMultiFrame(std::vector<double>& target_buffer, size_t offset, int num_frames = 1, int step_size = 1, int anchor_body_idx = 7) {
       if (!current_motion_ || current_motion_->timesteps == 0) {
@@ -627,35 +629,6 @@ class G1Deploy {
       auto hist = state_logger_->GetLatest(1, sample_dt);
       const auto& torso_quat = hist[0].body_torso_quat;
 
-      if (reinitialize_heading_) {
-        heading_state_buffer_.SetData(HeadingState(torso_quat, 0.0));
-        reinitialize_heading_ = false;
-        const auto motion_body_quat_init = current_motion_->BodyQuaternions(current_frame_);
-        init_ref_data_root_rot_array_ = motion_body_quat_init[anchor_body_idx];
-        std::cout << "Reset heading state (torso) to " << torso_quat[0] << ", " << torso_quat[1] << ", " << torso_quat[2] << ", " << torso_quat[3] << std::endl;
-        std::cout << "Reset delta heading to 0" << std::endl;
-        std::cout << "Reset init reference torso rotation to current frame: " << init_ref_data_root_rot_array_[0] << ", " << init_ref_data_root_rot_array_[1] << ", " << init_ref_data_root_rot_array_[2] << ", " << init_ref_data_root_rot_array_[3] << std::endl;
-        std::cout << "Reference motion name: " << current_motion_->name << std::endl;
-      }
-
-      auto heading_state_data = heading_state_buffer_.GetDataWithTime().data;
-      HeadingState heading_state = heading_state_data ? *heading_state_data : HeadingState();
-
-      auto init_heading = calc_heading_quat_d(heading_state.init_base_quat);
-
-      if (current_frame_ == 0) {
-        const auto motion_body_quat_init = current_motion_->BodyQuaternions(0);
-        init_ref_data_root_rot_array_ = motion_body_quat_init[anchor_body_idx];
-      }
-      auto data_heading_inv = calc_heading_quat_inv_d(init_ref_data_root_rot_array_);
-
-      auto apply_delta_heading = quat_mul_d(init_heading, data_heading_inv);
-
-      if (heading_state.delta_heading != 0.0) {
-        auto delta_quat = euler_z_to_quat_d(heading_state.delta_heading);
-        apply_delta_heading = quat_mul_d(delta_quat, apply_delta_heading);
-      }
-
       for (int frame_idx = 0; frame_idx < num_frames; frame_idx++) {
         int target_frame = static_cast<int>(current_frame_);
         if (operator_state.play) {
@@ -668,9 +641,7 @@ class G1Deploy {
         const auto motion_body_quat = current_motion_->BodyQuaternions(target_frame);
         std::array<double, 4> ref_anchor_rot = motion_body_quat[anchor_body_idx];
 
-        auto new_ref_anchor_rot = quat_mul_d(apply_delta_heading, ref_anchor_rot);
-
-        auto torso_to_ref_quat = quat_mul_d(quat_conjugate_d(torso_quat), new_ref_anchor_rot);
+        auto torso_to_ref_quat = quat_mul_d(quat_conjugate_d(torso_quat), ref_anchor_rot);
         auto rotation_matrix = quat_to_rotation_matrix_d(torso_to_ref_quat);
 
         std::array<double, 6> motion_anchor_ori_b = {
