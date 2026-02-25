@@ -107,13 +107,13 @@ const std::array<int, 29> mujoco_to_isaaclab = {0,  6,  12, 1,  7,  13, 2,  8,  
 // Computed using: action_scale = 0.25 * effort_limit / stiffness
 // Based on actuator configurations from IsaacLab G1_CYLINDER_CFG
 const std::array<double, 29> g1_action_scale = {
-    0.25 * EFFORT_LIMIT_7520_22 / STIFFNESS_7520_22, // left_hip_pitch_joint （old is 7520_14 new is 7520_22）
+    0.25 * EFFORT_LIMIT_7520_14 / STIFFNESS_7520_14, // left_hip_pitch_joint (matched to Agile BeyondMimic: 7520_14)
     0.25 * EFFORT_LIMIT_7520_22 / STIFFNESS_7520_22, // left_hip_roll_joint
     0.25 * EFFORT_LIMIT_7520_14 / STIFFNESS_7520_14, // left_hip_yaw_joint
     0.25 * EFFORT_LIMIT_7520_22 / STIFFNESS_7520_22, // left_knee_joint
     0.25 * EFFORT_LIMIT_5020 / STIFFNESS_5020, // left_ankle_pitch_joint
     0.25 * EFFORT_LIMIT_5020 / STIFFNESS_5020, // left_ankle_roll_joint
-    0.25 * EFFORT_LIMIT_7520_22 / STIFFNESS_7520_22, // right_hip_pitch_joint (old is 7520_14 new is 7520_22）
+    0.25 * EFFORT_LIMIT_7520_14 / STIFFNESS_7520_14, // right_hip_pitch_joint (matched to Agile BeyondMimic: 7520_14)
     0.25 * EFFORT_LIMIT_7520_22 / STIFFNESS_7520_22, // right_hip_roll_joint
     0.25 * EFFORT_LIMIT_7520_14 / STIFFNESS_7520_14, // right_hip_yaw_joint
     0.25 * EFFORT_LIMIT_7520_22 / STIFFNESS_7520_22, // right_knee_joint
@@ -141,13 +141,13 @@ const std::array<double, 29> g1_action_scale = {
 // PID control gains - Position gains (Kp)
 // These values are computed based on the stiffness constants above
 const std::array<float, 29> kps = {
-    STIFFNESS_7520_22, // left_hip_pitch_joint (old is 7520_14 new is 7520_22）
+    STIFFNESS_7520_14, // left_hip_pitch_joint (matched to Agile BeyondMimic: 7520_14)
     STIFFNESS_7520_22, // left_hip_roll_joint
     STIFFNESS_7520_14, // left_hip_yaw_joint
     STIFFNESS_7520_22, // left_knee_joint
     2.0 * STIFFNESS_5020, // left_ankle_pitch_joint
     2.0 * STIFFNESS_5020, // left_ankle_roll_joint
-    STIFFNESS_7520_22, // right_hip_pitch_joint (old is 7520_14 new is 7520_22）
+    STIFFNESS_7520_14, // right_hip_pitch_joint (matched to Agile BeyondMimic: 7520_14)
     STIFFNESS_7520_22, // right_hip_roll_joint
     STIFFNESS_7520_14, // right_hip_yaw_joint
     STIFFNESS_7520_22, // right_knee_joint
@@ -175,13 +175,13 @@ const std::array<float, 29> kps = {
 // PID control gains - Derivative gains (Kd)
 // These values are computed based on the damping constants above
 const std::array<float, 29> kds = {
-    DAMPING_7520_22, // left_hip_pitch_joint (old is 7520_14 new is 7520_22）
+    DAMPING_7520_14, // left_hip_pitch_joint (matched to Agile BeyondMimic: 7520_14)
     DAMPING_7520_22, // left_hip_roll_joint
     DAMPING_7520_14, // left_hip_yaw_joint
     DAMPING_7520_22, // left_knee_joint
     2.0 * DAMPING_5020, // left_ankle_pitch_joint
     2.0 * DAMPING_5020, // left_ankle_roll_joint
-    DAMPING_7520_22, // right_hip_pitch_joint (old is 7520_14 new is 7520_22）
+    DAMPING_7520_14, // right_hip_pitch_joint (matched to Agile BeyondMimic: 7520_14)
     DAMPING_7520_22, // right_hip_roll_joint
     DAMPING_7520_14, // right_hip_yaw_joint
     DAMPING_7520_22, // right_knee_joint
