@@ -1,0 +1,16 @@
+# Agile policy configuration overlay.
+# This is merged on top of g1_29dof_gear_wbc.yaml which provides all
+# robot hardware keys (WeakMotorJointIndex, PD gains, limits, etc.).
+#
+# Usage:
+#   python run_g1_control_loop.py --wbc-version agile \
+#       --agile-io-yaml /path/to/IO_descriptors.yaml \
+#       --agile-onnx-model /path/to/policy.onnx \
+#       --agile-motion-file /path/to/motion.npz   # optional, for tracking tasks
+
+VERSION: "agile"
+
+# Paths (overridden by CLI args)
+agile_io_yaml: ""
+agile_onnx_model: ""
+agile_motion_file: ""

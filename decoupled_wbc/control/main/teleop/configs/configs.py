@@ -85,6 +85,16 @@ class BaseConfig(ArgsConfigTemplate):
     wbc_policy_class: str = "G1DecoupledWholeBodyPolicy"
     """Whole body policy class."""
 
+    # Agile policy configuration
+    agile_io_yaml: str = ""
+    """Path to the Agile IO descriptor YAML file."""
+
+    agile_onnx_model: str = ""
+    """Path to the Agile-exported ONNX policy model."""
+
+    agile_motion_file: str = ""
+    """Path to motion .npz file (optional, for tracking tasks)."""
+
     # System Configuration
     interface: str = "sim"
     """Interface to use for the control loop. [sim, real, lo, enxe8ea6a9c4e09]"""
@@ -196,18 +206,40 @@ class BaseConfig(ArgsConfigTemplate):
         # Get the base path to decoupled_wbc and convert to Path object
         package_path = Path(os.path.dirname(decoupled_wbc.__file__))
 
-        if self.wbc_version == "gear_wbc":
-            config_path = str(package_path / "control/main/teleop/configs/g1_29dof_gear_wbc.yaml")
-        else:
-            raise ValueError(
-                f"Invalid wbc_version: {self.wbc_version}, please use one of: " f"gear_wbc"
-            )
-
-        with open(config_path) as file:
+        # Always load the base robot config first (has all hardware keys G1Env needs)
+        base_config_path = str(
+            package_path / "control/main/teleop/configs/g1_29dof_gear_wbc.yaml"
+        )
+        with open(base_config_path) as file:
             wbc_config = yaml.load(file, Loader=yaml.FullLoader)
 
-        # Override yaml values with dataclass values
-        wbc_config = override_wbc_config(wbc_config, self)
+        if self.wbc_version == "agile":
+            # Overlay agile-specific keys on top of the base robot config
+            agile_config_path = str(
+                package_path / "control/main/teleop/configs/g1_agile.yaml"
+            )
+            with open(agile_config_path) as file:
+                agile_overrides = yaml.load(file, Loader=yaml.FullLoader)
+            wbc_config.update(agile_overrides)
+        elif self.wbc_version != "gear_wbc":
+            raise ValueError(
+                f"Invalid wbc_version: {self.wbc_version}, please use one of: gear_wbc, agile"
+            )
+
+        # Override yaml values with dataclass values.
+        # For agile, use missed_keys_only since the dataclass has keys (like model_path)
+        # that don't exist in the agile config.
+        is_agile = self.wbc_version == "agile"
+        wbc_config = override_wbc_config(wbc_config, self, missed_keys_only=is_agile)
+
+        # For agile, inject CLI paths into config
+        if is_agile:
+            if self.agile_io_yaml:
+                wbc_config["agile_io_yaml"] = self.agile_io_yaml
+            if self.agile_onnx_model:
+                wbc_config["agile_onnx_model"] = self.agile_onnx_model
+            if self.agile_motion_file:
+                wbc_config["agile_motion_file"] = self.agile_motion_file
 
         return wbc_config
 

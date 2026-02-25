@@ -12,7 +12,7 @@ from decoupled_wbc.control.policy.interpolation_policy import InterpolationPolic
 
 from .g1_decoupled_whole_body_policy import G1DecoupledWholeBodyPolicy
 
-WBC_VERSIONS = ["gear_wbc"]
+WBC_VERSIONS = ["gear_wbc", "agile"]
 
 
 def get_wbc_policy(
@@ -39,11 +39,32 @@ def get_wbc_policy(
             )
 
         lower_body_policy_type = wbc_config.get("VERSION", "gear_wbc")
-        if lower_body_policy_type not in ["gear_wbc"]:
+        if lower_body_policy_type not in WBC_VERSIONS:
             raise ValueError(
                 f"Invalid lower body policy version: {lower_body_policy_type}. "
-                f"Only 'gear_wbc' is supported."
+                f"Supported: {WBC_VERSIONS}"
             )
+
+        if lower_body_policy_type == "agile":
+            from decoupled_wbc.control.policy.agile import G1AgilePolicy
+
+            agile_policy = G1AgilePolicy(
+                robot_model=robot_model,
+                io_yaml_path=wbc_config["agile_io_yaml"],
+                onnx_path=wbc_config["agile_onnx_model"],
+                motion_npz_path=wbc_config.get("agile_motion_file") or None,
+            )
+
+            if agile_policy.is_whole_body:
+                return agile_policy
+
+            # Lower-body only: wrap in decoupled policy
+            wbc_policy = G1DecoupledWholeBodyPolicy(
+                robot_model=robot_model,
+                upper_body_policy=upper_body_policy,
+                lower_body_policy=agile_policy,
+            )
+            return wbc_policy
 
         # Get the base path to decoupled_wbc and convert to Path object
         package_path = Path(os.path.dirname(decoupled_wbc.__file__))
