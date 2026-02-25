@@ -1,0 +1,17 @@
+Metadata for: dance_jumpinplace_poses_120_jpos_rename_50hz
+==============================
+
+Body part indexes:
+[ 0  2  4  6  8 10 12 15 17 19 22 24 26 29]
+
+Total timesteps: 395
+
+Data arrays summary:
+  joint_pos: (395, 29) (float32)
+  joint_vel: (395, 29) (float32)
+  body_pos_w: (395, 14, 3) (float32)
+  body_quat_w: (395, 14, 4) (float32)
+  body_lin_vel_w: (395, 14, 3) (float32)
+  body_ang_vel_w: (395, 14, 3) (float32)
+  _body_indexes: (14,) (int64)
+  time_step_total: () (int64)

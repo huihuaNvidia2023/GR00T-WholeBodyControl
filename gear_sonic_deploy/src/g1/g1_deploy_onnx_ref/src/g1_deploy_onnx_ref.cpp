@@ -601,6 +601,91 @@ class G1Deploy {
       return true;
     }
 
+    /**
+     * @brief Torso-anchor variant of GatherMotionAnchorOrientationMutiFrame.
+     *
+     * Identical algorithm but uses the **torso IMU** (`body_torso_quat`) as the
+     * robot's current anchor orientation and reads the **torso_link body**
+     * (index @p anchor_body_idx, default 7) from the motion CSV instead of
+     * body index 0 (pelvis).
+     *
+     * This is needed for the Agile whole-body tracking policy which trains
+     * with `anchor_body_name = "torso_link"`.
+     */
+    bool GatherMotionTorsoAnchorOrientationMultiFrame(std::vector<double>& target_buffer, size_t offset, int num_frames = 1, int step_size = 1, int anchor_body_idx = 7) {
+      if (!current_motion_ || current_motion_->timesteps == 0) {
+        return false;
+      }
+
+      if (current_motion_->GetNumBodyQuaternions() == 0) {
+        std::cout << "✗ Error: No motion_body_quat data available. Stopping control system." << std::endl;
+        return false;
+      }
+      if (!state_logger_) { return false; }
+
+      double sample_dt = control_dt_;
+      auto hist = state_logger_->GetLatest(1, sample_dt);
+      const auto& torso_quat = hist[0].body_torso_quat;
+
+      if (reinitialize_heading_) {
+        heading_state_buffer_.SetData(HeadingState(torso_quat, 0.0));
+        reinitialize_heading_ = false;
+        const auto motion_body_quat_init = current_motion_->BodyQuaternions(current_frame_);
+        init_ref_data_root_rot_array_ = motion_body_quat_init[anchor_body_idx];
+        std::cout << "Reset heading state (torso) to " << torso_quat[0] << ", " << torso_quat[1] << ", " << torso_quat[2] << ", " << torso_quat[3] << std::endl;
+        std::cout << "Reset delta heading to 0" << std::endl;
+        std::cout << "Reset init reference torso rotation to current frame: " << init_ref_data_root_rot_array_[0] << ", " << init_ref_data_root_rot_array_[1] << ", " << init_ref_data_root_rot_array_[2] << ", " << init_ref_data_root_rot_array_[3] << std::endl;
+        std::cout << "Reference motion name: " << current_motion_->name << std::endl;
+      }
+
+      auto heading_state_data = heading_state_buffer_.GetDataWithTime().data;
+      HeadingState heading_state = heading_state_data ? *heading_state_data : HeadingState();
+
+      auto init_heading = calc_heading_quat_d(heading_state.init_base_quat);
+
+      if (current_frame_ == 0) {
+        const auto motion_body_quat_init = current_motion_->BodyQuaternions(0);
+        init_ref_data_root_rot_array_ = motion_body_quat_init[anchor_body_idx];
+      }
+      auto data_heading_inv = calc_heading_quat_inv_d(init_ref_data_root_rot_array_);
+
+      auto apply_delta_heading = quat_mul_d(init_heading, data_heading_inv);
+
+      if (heading_state.delta_heading != 0.0) {
+        auto delta_quat = euler_z_to_quat_d(heading_state.delta_heading);
+        apply_delta_heading = quat_mul_d(delta_quat, apply_delta_heading);
+      }
+
+      for (int frame_idx = 0; frame_idx < num_frames; frame_idx++) {
+        int target_frame = static_cast<int>(current_frame_);
+        if (operator_state.play) {
+          target_frame += frame_idx * step_size;
+          if (target_frame >= static_cast<int>(current_motion_->timesteps)) {
+            target_frame = static_cast<int>(current_motion_->timesteps) - 1;
+          }
+        }
+
+        const auto motion_body_quat = current_motion_->BodyQuaternions(target_frame);
+        std::array<double, 4> ref_anchor_rot = motion_body_quat[anchor_body_idx];
+
+        auto new_ref_anchor_rot = quat_mul_d(apply_delta_heading, ref_anchor_rot);
+
+        auto torso_to_ref_quat = quat_mul_d(quat_conjugate_d(torso_quat), new_ref_anchor_rot);
+        auto rotation_matrix = quat_to_rotation_matrix_d(torso_to_ref_quat);
+
+        std::array<double, 6> motion_anchor_ori_b = {
+            rotation_matrix[0][0], rotation_matrix[0][1],
+            rotation_matrix[1][0], rotation_matrix[1][1],
+            rotation_matrix[2][0], rotation_matrix[2][1]
+        };
+
+        size_t frame_offset = offset + frame_idx * 6;
+        std::copy(motion_anchor_ori_b.begin(), motion_anchor_ori_b.end(), target_buffer.begin() + frame_offset);
+      }
+
+      return true;
+    }
+
     /// Gather joint positions from N future frames.  If joint_indexes is empty, gathers all 29.
     /// When upper-body control is active (has_upper_body_data_), replaces upper-body joints with
     /// the externally-provided targets.
@@ -1581,6 +1666,7 @@ class G1Deploy {
               {"motion_joint_positions", 29, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointPositionsMultiFrame(buf, offset, 1, 1); }},
               {"motion_joint_velocities", 29, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointVelocitiesMultiFrame(buf, offset, 1, 1); }},
               {"motion_anchor_orientation", 6, [this](std::vector<double>& buf, size_t offset) { return GatherMotionAnchorOrientationMutiFrame(buf, offset, 1, 1); }},
+              {"motion_torso_anchor_orientation", 6, [this](std::vector<double>& buf, size_t offset) { return GatherMotionTorsoAnchorOrientationMultiFrame(buf, offset, 1, 1); }},
               {"motion_root_z_position", 1, [this](std::vector<double>& buf, size_t offset) { return GatherMotionRootZPositionMultiFrame(buf, offset, 1, 1); }},
               {"motion_root_z_position_10frame_step5", 10, [this](std::vector<double>& buf, size_t offset) { return GatherMotionRootZPositionMultiFrame(buf, offset, 10, 5); }},
               {"motion_root_z_position_10frame_step1", 10, [this](std::vector<double>& buf, size_t offset) { return GatherMotionRootZPositionMultiFrame(buf, offset, 10, 1); }},

@@ -1,0 +1,69 @@
+# Observation definitions - processed in the order listed below
+observations:
+  # ---------------------------------------------------------------
+  # Motion Reference Data (from loaded motion sequences)
+  # ---------------------------------------------------------------
+  
+  - name: "motion_joint_positions"
+    enabled: true
+    # Description: Joint positions from motion reference data
+    # Dimension: 29 elements (one per joint)
+    # Units: radians
+    # Purpose: Provides target joint positions for the current motion frame
+    
+  - name: "motion_joint_velocities"
+    enabled: true
+    # Description: Joint velocities from motion reference data
+    # Dimension: 29 elements (one per joint)
+    # Units: radians/second
+    # Purpose: Provides target joint velocities for the current motion frame
+    # Note: Only active when motion is playing (is_playing_ = true)
+    
+  - name: "motion_torso_anchor_orientation"
+    enabled: true
+    # Description: Motion anchor orientation relative to robot torso (not pelvis)
+    # Dimension: 6 elements (rotation matrix first 2 columns flattened)
+    # Units: dimensionless (rotation matrix elements)
+    # Purpose: Encodes relative orientation between robot torso and motion reference torso
+    # Calculation: Uses torso IMU for robot orientation and torso_link body from motion data
+    # Note: The Agile tracking policy uses torso_link as anchor body, not pelvis
+    
+  # ---------------------------------------------------------------
+  # Robot State Data (from sensors and estimation)
+  # ---------------------------------------------------------------
+  
+  - name: "base_angular_velocity"
+    enabled: true
+    # Description: Robot base angular velocity in body frame
+    # Dimension: 3 elements (roll, pitch, yaw rates)
+    # Units: radians/second
+    # Source: IMU sensor data
+    # Purpose: Provides current rotational motion of the robot base
+    
+  - name: "body_joint_positions"
+    enabled: true
+    # Description: Current robot joint positions
+    # Dimension: 29 elements (one per joint)
+    # Units: radians
+    # Source: Joint encoders via robot low-level state
+    # Purpose: Current actual joint positions for feedback control
+    
+  - name: "body_joint_velocities"
+    enabled: true
+    # Description: Current robot joint velocities
+    # Dimension: 29 elements (one per joint)
+    # Units: radians/second
+    # Source: Joint encoders via robot low-level state
+    # Purpose: Current actual joint velocities for feedback control
+    
+  # ---------------------------------------------------------------
+  # Control History
+  # ---------------------------------------------------------------
+  
+  - name: "last_actions"
+    enabled: true
+    # Description: Previous control action output
+    # Dimension: 29 elements (one per joint)
+    # Units: dimensionless (normalized action values)
+    # Purpose: Provides action history for temporal consistency
+    # Note: Helps with smooth control transitions
